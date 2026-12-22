@@ -1,4 +1,4 @@
-const CACHE = 'wxmon-v1';
+const CACHE = 'wxmon-v2';
 const BASE  = '/WeatherApp';
 const STATIC = [
   BASE + '/index.html',
@@ -46,8 +46,15 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Static assets — cache first
+  // The app itself — network first, so an update shows at the next open; the saved copy is for offline use
+  if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request))
+    fetch(e.request, { cache: 'no-cache' })
+      .then(res => {
+        if (res.ok) { const clone = res.clone(); caches.open(CACHE).then(c => c.put(e.request, clone)); }
+        return res;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true })
+        .then(hit => hit || (e.request.mode === 'navigate' ? caches.match(BASE + '/index.html') : Response.error())))
   );
 });
