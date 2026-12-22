@@ -161,7 +161,7 @@ html,body{background:var(--bg);color:var(--text);font-family:var(--sans);min-hei
 
 <div class="status-bar">
   <span class="dot live"></span>
-  <span style="color:var(--green);margin-left:3px;">NWS LIVE</span>
+  <span id="liveLabel" style="color:var(--green);margin-left:3px;">NWS LIVE</span>
   <span style="color:var(--border2);">│</span>
   <span style="color:var(--text-dim)" id="lastRefreshLabel">—</span>
   <span style="color:var(--border2);">│</span>
@@ -238,7 +238,7 @@ const CITIES = [
   {name:"Seattle",      state:"WA", lat:47.45,  lon:-122.31, tz:"America/Los_Angeles"},
 ];
 
-let cityData={}, currentSort='name', loadedCount=0;
+let cityData={}, currentSort='name';
 
 // ── Utilities ──────────────────────────────────────────────
 const cToF=c=>(c==null||isNaN(c))?null:Math.round(c*9/5+32);
@@ -527,16 +527,23 @@ async function loadCity(city){
   renderCard(city,null,true,null);
   try{const d=await fetchNWS(city);cityData[city.name]=d;renderCard(city,d,false,null);}
   catch(e){cityData[city.name]=null;renderCard(city,null,false,e.message);}
-  loadedCount++;
-  document.getElementById('cityCount').textContent=`${loadedCount}/${CITIES.length}`;
-  document.getElementById('cityCountMain').textContent=`${loadedCount} of ${CITIES.length} cities loaded`;
+  updateStatus();
+}
+// Count only cities that have data. A failed city is not "loaded".
+function updateStatus(){
+  const tried=CITIES.filter(c=>c.name in cityData),ok=tried.filter(c=>cityData[c.name]).length,bad=tried.length-ok,all=tried.length===CITIES.length;
+  document.getElementById('cityCount').textContent=`${ok}/${CITIES.length}`;
+  document.getElementById('cityCountMain').textContent=`${ok} of ${CITIES.length} cities loaded`+(bad?` · ${bad} failed`:'');
+  const l=document.getElementById('liveLabel'),down=all&&ok===0;
+  l.textContent=down?'NWS OFFLINE':all&&bad?'NWS PARTIAL':'NWS LIVE';
+  l.style.color=down?'#f87171':all&&bad?'#f5a623':'var(--green)';
 }
 function retryCity(n){const c=CITIES.find(x=>x.name===n);if(!c)return;delete cityData[n];loadCity(c).then(()=>applySort(currentSort));}
 function refreshAll(){
   const btn=document.getElementById('refreshBtn');
   btn.disabled=true;btn.textContent='⟳';
   document.getElementById('cityGrid').innerHTML='';
-  cityData={};loadedCount=0;
+  cityData={};
   document.getElementById('cityCount').textContent=`0/${CITIES.length}`;
   document.getElementById('cityCountMain').textContent=`Loading ${CITIES.length} cities…`;
   let done=0;
